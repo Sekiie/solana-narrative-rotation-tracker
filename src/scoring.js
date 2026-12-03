@@ -217,7 +217,7 @@ function buildRecap(dashboard) {
   return lines.join('\n');
 }
 
-module.exports = {
+const scoringApi = {
   activityScore,
   buildRecap,
   changeOf,
@@ -233,3 +233,12 @@ module.exports = {
   weightedAverage,
   weightedChange
 };
+
+// Dual-environment export: Node (server/tests) and browser (static demo)
+// share this exact scoring code so the two modes can never diverge.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = scoringApi;
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.Scoring = scoringApi;
+}

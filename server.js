@@ -76,6 +76,23 @@ function createServer(options = {}) {
       }
       if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Not found' });
 
+      // The browser loads the shared scoring/sample modules from /src so the
+      // static demo and the server run identical analytics code. Only these
+      // two files are exposed; src/coingecko.js (key handling) never is.
+      const sharedBrowserFiles = { '/src/scoring.js': 'scoring.js', '/src/sampleData.js': 'sampleData.js' };
+      if (sharedBrowserFiles[url.pathname]) {
+        const sharedPath = path.join(__dirname, 'src', sharedBrowserFiles[url.pathname]);
+        return fs.readFile(sharedPath, (error, content) => {
+          if (error) return sendJson(res, 404, { error: 'Not found' });
+          res.writeHead(200, {
+            'content-type': MIME['.js'],
+            'cache-control': 'public, max-age=300',
+            'x-content-type-options': 'nosniff'
+          });
+          res.end(content);
+        });
+      }
+
       const requested = url.pathname === '/' ? '/index.html' : url.pathname;
       const filePath = path.normalize(path.join(PUBLIC_DIR, requested));
       if (!filePath.startsWith(PUBLIC_DIR)) return sendJson(res, 403, { error: 'Forbidden' });

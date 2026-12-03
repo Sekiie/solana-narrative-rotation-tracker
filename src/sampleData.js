@@ -1,6 +1,12 @@
 'use strict';
 
-const { buildRecap, summarizeNarrative } = require('./scoring');
+const scoringLib = (typeof require === 'function' && typeof module !== 'undefined')
+  ? require('./scoring')
+  : globalThis.Scoring;
+// Aliased names: classic browser scripts share one global scope, and
+// scoring.js already declares buildRecap/summarizeNarrative there.
+const buildRecapFn = scoringLib.buildRecap;
+const summarizeNarrativeFn = scoringLib.summarizeNarrative;
 
 const NARRATIVES = [
   { id: 'solana-meme', label: 'Solana Meme', categories: ['solana-meme-coins'], solanaNative: true, blurb: 'Solana-native meme tokens tracked by CoinGecko.' },
@@ -64,15 +70,22 @@ function buildSampleDashboard(reason) {
       universeChange24h: 2.1,
       tokenCount: 250
     },
-    narratives: NARRATIVES.map((definition) => summarizeNarrative(definition, byNarrative[definition.id] || [])),
+    narratives: NARRATIVES.map((definition) => summarizeNarrativeFn(definition, byNarrative[definition.id] || [])),
     trendingPools: [
       { id: 'sample-pool-1', name: 'NOVA / SOL', dex: 'Sample DEX', priceChange24h: 8.4, volume24h: 2400000, reserveUsd: 1800000, tx24h: 4200 },
       { id: 'sample-pool-2', name: 'ROUTE / SOL', dex: 'Sample DEX', priceChange24h: 3.8, volume24h: 1900000, reserveUsd: 2600000, tx24h: 3100 }
     ],
     methodology: 'Sample preview uses the same scoring code as live mode, but all token names and values are fictional.'
   };
-  dashboard.recap = buildRecap(dashboard);
+  dashboard.recap = buildRecapFn(dashboard);
   return dashboard;
 }
 
-module.exports = { NARRATIVES, buildSampleDashboard };
+const sampleDataApi = { NARRATIVES, buildSampleDashboard };
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = sampleDataApi;
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.SampleData = sampleDataApi;
+}

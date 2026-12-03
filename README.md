@@ -38,6 +38,14 @@ To preview the labeled fallback UI without network calls:
 FORCE_SAMPLE=1 npm start
 ```
 
+## Live demo
+
+Live demo: https://sekiie.github.io/solana-narrative-rotation-tracker/
+
+The demo runs from GitHub Pages as a fully static site. When no Node server answers, the browser builds the dashboard itself from CoinGecko's public keyless endpoints (Solana ecosystem markets plus narrative categories), reusing the exact scoring code in `src/scoring.js` that the server build uses. No API key is embedded in the browser bundle. The badge reads **Live · keyless-static** when browser-fetched data is shown, and successful static builds are cached in the browser for 10 minutes to respect CoinGecko's keyless rate limits. If the browser fetch fails or is rate-limited and no cache exists, the demo falls back to the same clearly labeled sample dataset as server mode; if a cached live build exists, it is served with a stale-data warning instead.
+
+Keyed local mode (`npm start` with `COINGECKO_API_KEY` set) remains the fastest and most reliable path: the server proxies and caches CoinGecko calls with the key kept server-side. The static demo trades that speed for zero hosting cost, so its first load can take longer under keyless rate limits.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -78,8 +86,9 @@ Rotation labels compare the 24h move with the 30d backdrop, e.g. positive 24h af
 ## Architecture
 
 ```text
-Browser (public/)
-  -> GET /api/dashboard
+Browser (public/ + root index.html for GitHub Pages)
+  -> GET /api/dashboard when the Node server is present
+  -> otherwise builds the dashboard in-browser from keyless CoinGecko calls
 Node server (server.js, zero dependencies)
   -> CoinGeckoClient (src/coingecko.js): queue, rate spacing, env-only key header
   -> Scoring (src/scoring.js): pure aggregation/scoring/recap functions
@@ -105,7 +114,7 @@ npm run test:live
 
 ## Demo survival checklist
 
-Judging runs after the submission deadline, so the hosted demo must stay alive: deploy the Node server (not only static files), set `COINGECKO_API_KEY` + `COINGECKO_API_TYPE=pro` in the host environment, keep `CACHE_TTL_SECONDS` at 600 or higher, verify `/api/health` after deploy, and confirm the dashboard still paints the labeled sample preview if CoinGecko is slow. Re-check the demo URL before results are announced.
+Judging runs after the submission deadline, so the hosted demo must stay alive. The GitHub Pages static demo needs no server or host environment: confirm the Pages URL loads, the badge shows live keyless-static data or the labeled sample fallback, and a refresh still works under CoinGecko keyless rate limits. If a keyed Node deployment is used instead, set `COINGECKO_API_KEY` + `COINGECKO_API_TYPE=pro` in the host environment, keep `CACHE_TTL_SECONDS` at 600 or higher, and verify `/api/health` after deploy. Re-check the demo URL before results are announced.
 
 ## Judging criteria mapping
 

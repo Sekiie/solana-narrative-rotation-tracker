@@ -153,13 +153,204 @@ function renderAll() {
   renderPools();
 }
 
+// --- Static (GitHub Pages) mode -------------------------------------------
+// When no Node server answers /api/dashboard, the browser builds the same
+// dashboard directly from CoinGecko's public keyless endpoints, reusing the
+// shared scoring code in src/scoring.js and the narrative definitions in
+// src/sampleData.js. No API key is ever embedded in the browser bundle.
+
+const STATIC_CACHE_KEY = 'snrt-static-dashboard-v1';
+const STATIC_CACHE_TTL_MS = 600000;
+let staticLastCallAt = 0;
+
+function staticSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function readStaticCache() {
+  try {
+    const raw = localStorage.getItem(STATIC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.data ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStaticCache(data) {
+  try {
+    localStorage.setItem(STATIC_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data }));
+  } catch {
+    // Storage may be unavailable (private mode); caching is best-effort.
+  }
+}
+
+async function staticFetchJson(url, label) {
+  const wait = staticLastCallAt + 900 - Date.now();
+  if (wait > 0) await staticSleep(wait);
+  staticLastCallAt = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  let response;
+  try {
+    response = await fetch(url, { headers: { accept: 'application/json' }, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error(`${label} timed out`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (response.status === 429) {
+    const retryAfter = Number(response.headers.get('retry-after'));
+    const delayMs = Math.min(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 15000, 30000);
+    const error = new Error(`${label} rate-limited by CoinGecko (HTTP 429)`);
+    error.status = 429;
+    error.retryAfterMs = delayMs;
+    throw error;
+  }
+  if (!response.ok) throw new Error(`${label} failed with HTTP ${response.status}`);
+  return response.json();
+}
+
+async function staticMarketsByCategory(category) {
+  const params = new URLSearchParams({
+    vs_currency: 'usd',
+    category,
+    order: 'market_cap_desc',
+    per_page: '250',
+    page: '1',
+    sparkline: 'true',
+    price_change_percentage: '24h,7d,30d'
+  });
+  const url = `https://api.coingecko.com/api/v3/coins/markets?${params}`;
+  try {
+    return await staticFetchJson(url, `CoinGecko markets category=${category}`);
+  } catch (error) {
+    if (error.status === 429) {
+      await staticSleep(error.retryAfterMs || 15000);
+      return staticFetchJson(url, `CoinGecko markets category=${category}`);
+    }
+    throw error;
+  }
+}
+
+function parseStaticPools(payload) {
+  const included = new Map((payload?.included || []).map((item) => [item.id, item]));
+  const num = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+  return (payload?.data || []).slice(0, 12).map((pool) => {
+    const attrs = pool.attributes || {};
+    const dexId = pool.relationships?.dex?.data?.id;
+    const tx = attrs.transactions?.h24 || {};
+    return {
+      id: pool.id,
+      name: attrs.name || pool.id,
+      dex: included.get(dexId)?.attributes?.name || dexId || 'DEX',
+      priceChange24h: num(attrs.price_change_percentage?.h24),
+      priceChange6h: num(attrs.price_change_percentage?.h6),
+      volume24h: num(attrs.volume_usd?.h24),
+      reserveUsd: num(attrs.reserve_in_usd),
+      tx24h: Number(tx.buys || 0) + Number(tx.sells || 0),
+      poolCreatedAt: attrs.pool_created_at || null
+    };
+  });
+}
+
+async function buildStaticDashboard() {
+  const { summarizeNarrative, weightedChange, buildRecap } = window.Scoring;
+  const { NARRATIVES } = window.SampleData;
+  const warnings = [];
+  const universe = await staticMarketsByCategory('solana-ecosystem');
+  if (!Array.isArray(universe) || !universe.length) throw new Error('CoinGecko returned an empty Solana ecosystem universe.');
+  const universeById = new Map(universe.map((token) => [token.id, token]));
+  const sol = universeById.get('solana') || null;
+
+  const narratives = [];
+  for (const definition of NARRATIVES) {
+    const merged = new Map();
+    for (const category of definition.categories) {
+      try {
+        const rows = await staticMarketsByCategory(category);
+        for (const row of rows || []) {
+          if (definition.solanaNative) merged.set(row.id, row);
+          else if (universeById.has(row.id)) merged.set(row.id, universeById.get(row.id));
+        }
+      } catch (error) {
+        warnings.push(`${definition.label}: ${error.message}`);
+      }
+    }
+    if (merged.size < 3) warnings.push(`${definition.label}: only ${merged.size} tracked Solana tokens matched the CoinGecko category intersection.`);
+    narratives.push(summarizeNarrative(definition, [...merged.values()]));
+  }
+
+  let trendingPools = [];
+  try {
+    const params = new URLSearchParams({ include: 'base_token,quote_token,dex', page: '1' });
+    trendingPools = parseStaticPools(await staticFetchJson(`https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?${params}`, 'GeckoTerminal Solana trending pools'));
+  } catch (error) {
+    warnings.push(`Solana trending pools unavailable: ${error.message}`);
+  }
+
+  const dashboard = {
+    generatedAt: new Date().toISOString(),
+    source: 'live',
+    keyMode: 'keyless-static',
+    warnings,
+    solana: {
+      price: sol?.current_price ?? null,
+      change24h: sol?.price_change_percentage_24h_in_currency ?? sol?.price_change_percentage_24h ?? null,
+      change7d: sol?.price_change_percentage_7d_in_currency ?? null,
+      change30d: sol?.price_change_percentage_30d_in_currency ?? null,
+      universeMarketCap: universe.reduce((sum, token) => sum + (Number(token.market_cap) || 0), 0),
+      universeVolume24h: universe.reduce((sum, token) => sum + (Number(token.total_volume) || 0), 0),
+      universeChange24h: weightedChange(universe, '24h'),
+      tokenCount: universe.length
+    },
+    narratives: narratives.sort((a, b) => b.metrics.score - a.metrics.score),
+    trendingPools,
+    methodology: 'Static demo mode: the browser fetches CoinGecko categories keylessly and intersects them with the top 250 Solana ecosystem tokens by market cap; Solana-native categories (Solana Meme, Pump.fun, Token-2022) are included directly. Scores use the same shared scoring code as the server build.'
+  };
+  dashboard.recap = buildRecap(dashboard);
+  return dashboard;
+}
+
+async function loadStaticDashboard(refresh) {
+  const cached = readStaticCache();
+  if (!refresh && cached && Date.now() - cached.savedAt < STATIC_CACHE_TTL_MS) {
+    return cached.data;
+  }
+  try {
+    const data = await buildStaticDashboard();
+    writeStaticCache(data);
+    return data;
+  } catch (error) {
+    if (cached) {
+      return {
+        ...cached.data,
+        warnings: [...(cached.data.warnings || []), `Static live refresh failed (${error.message}); showing cached live data from ${cached.data.generatedAt}.`]
+      };
+    }
+    return window.SampleData.buildSampleDashboard(`Static demo: live CoinGecko fetch failed (${error.message}); showing clearly labeled sample data with fictional tokens.`);
+  }
+}
+
 async function loadDashboard(refresh = false) {
   $('refreshBtn').disabled = true;
   $('heatmap').innerHTML = '<div class="loading-card">Fetching CoinGecko Solana categories… Keyless mode can take a couple of minutes on first load; cached refreshes are fast.</div>';
   try {
-    const response = await fetch(`/api/dashboard${refresh ? '?refresh=1' : ''}`);
-    if (!response.ok) throw new Error(`Dashboard request failed (${response.status})`);
-    state.dashboard = await response.json();
+    let dashboard = null;
+    try {
+      const response = await fetch(`api/dashboard${refresh ? '?refresh=1' : ''}`);
+      if (!response.ok) throw new Error(`Dashboard request failed (${response.status})`);
+      dashboard = await response.json();
+    } catch {
+      // No Node server (static hosting): build the dashboard in the browser.
+      dashboard = await loadStaticDashboard(refresh);
+    }
+    state.dashboard = dashboard;
     renderAll();
     if (state.dashboard.source === 'sample' && (state.dashboard.warnings || []).join(' ').includes('refresh is in progress')) {
       setTimeout(() => loadDashboard(), 20000);

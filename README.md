@@ -133,6 +133,8 @@ Judging runs after the submission deadline, so the hosted demo must stay alive. 
 - Detail view: [docs/screenshots/detail.png](docs/screenshots/detail.png)
 - Mobile: [docs/screenshots/mobile.png](docs/screenshots/mobile.png)
 
-## Submission blockers outside this repo
+## Submission assets
 
-This local build intentionally does not publish anything. A Superteam submission still needs a public GitHub repo, a hosted live demo with the API key configured in the host environment, and a demo video of 3 minutes or less.
+- Live demo: https://sekiie.github.io/solana-narrative-rotation-tracker/
+- Repository: https://github.com/Sekiie/solana-narrative-rotation-tracker
+- Demo video: 50-second walkthrough linked from the Superteam submission (script in [docs/demo-script.md](docs/demo-script.md))

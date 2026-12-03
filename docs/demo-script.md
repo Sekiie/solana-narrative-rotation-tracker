@@ -1,9 +1,18 @@
 # Demo video script — Solana Narrative Rotation Tracker
 
-Duration target: about 2 minutes, insight-first.
+Duration: 50 seconds, insight-first. Every shot moves (slow zoom or pan) and
+cuts every 5–6 seconds; no static holds.
 
-1. Solana capital rotates across narratives faster than the timeline notices. This tracker reads that rotation directly from CoinGecko market data.
-2. Every Solana narrative is scored on trend across 24 hours, 7 days and 30 days, trading activity, breadth, and distance from all-time highs.
-3. Open any narrative to see the tokens driving the move, with sparklines and a plain-language read on why it moved.
-4. One click turns the day into a shareable rotation card, as copyable text or a downloadable PNG with CoinGecko attribution.
-5. Judges can run the whole product from the README in minutes. Data provided by CoinGecko, with Solana pool context from GeckoTerminal.
+1. The question — where is Solana capital rotating?
+2. The universe — 250 Solana tokens, one rotation signal.
+3. The heatmap — RWA leads, AI cools.
+4. The score — 24h, 7d, 30d trend, activity, breadth.
+5. The drivers — open a narrative, see what moved it.
+6. The recap — turn the read into a shareable card.
+7. The recipe — trend 50%, activity 25%, breadth 15%, ATH resilience 10%.
+8. Anywhere — the same read on mobile.
+9. End card — live demo and repo links. Data provided by CoinGecko, with
+   Solana pool context from GeckoTerminal.
+
+Rebuild with `python3 scripts/build-demo-v2.py` (streams frames; do not hold
+all frames in memory).

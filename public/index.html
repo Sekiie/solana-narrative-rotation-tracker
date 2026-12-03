@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Solana Narrative Rotation Tracker</title>
+  <meta name="description" content="Track which Solana narratives are heating up or cooling down using CoinGecko market data." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div>
+          <p class="eyebrow">CoinGecko-powered Solana analytics</p>
+          <h1>Solana Narrative Rotation Tracker</h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="sourceBadge" class="badge">Loading</span>
+        <button id="refreshBtn" class="button secondary" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <h2>See where Solana capital is rotating before the timeline agrees.</h2>
+        <p>CoinGecko categories are intersected with the Solana ecosystem universe, then scored by trend, trading activity, breadth, and distance from all-time highs. Solana DEX pool context comes from GeckoTerminal.</p>
+      </div>
+      <div class="hero-card">
+        <span>Attribution</span>
+        <strong>Data provided by CoinGecko</strong>
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a>
+      </div>
+    </section>
+
+    <div id="notice" class="notice hidden" role="status"></div>
+
+    <section class="kpis" aria-label="Market summary">
+      <article class="kpi"><span>SOL price</span><strong id="solPrice">—</strong><small id="solChange">—</small></article>
+      <article class="kpi"><span>Tracked Solana universe</span><strong id="universeMcap">—</strong><small id="universeChange">—</small></article>
+      <article class="kpi"><span>Hottest narrative</span><strong id="hottestName">—</strong><small id="hottestMeta">—</small></article>
+      <article class="kpi"><span>Rotation signal</span><strong id="rotationSignal">—</strong><small id="updatedAt">—</small></article>
+    </section>
+
+    <main class="layout">
+      <section class="panel heatmap-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Narrative heatmap</p>
+            <h3>Momentum by Solana narrative</h3>
+          </div>
+          <label class="sort-label">Sort
+            <select id="sortSelect">
+              <option value="score">Momentum score</option>
+              <option value="change24h">24h change</option>
+              <option value="change7d">7d change</option>
+              <option value="activity">Volume / market cap</option>
+              <option value="marketCap">Market cap</option>
+            </select>
+          </label>
+        </div>
+        <div id="heatmap" class="heatmap" aria-live="polite"></div>
+      </section>
+
+      <aside class="panel recap-panel">
+        <div class="panel-head compact">
+          <div>
+            <p class="eyebrow">Shareable recap</p>
+            <h3>Daily rotation card</h3>
+          </div>
+        </div>
+        <pre id="recapText" class="recap-text">Loading recap…</pre>
+        <div class="button-row">
+          <button id="copyRecap" class="button" type="button">Copy recap</button>
+          <button id="downloadPng" class="button secondary" type="button">Download PNG</button>
+        </div>
+        <canvas id="recapCanvas" width="1200" height="630" class="hidden" aria-hidden="true"></canvas>
+        <div class="method-mini">
+          <h4>Score recipe</h4>
+          <p>50% trend (24h/7d/30d), 25% volume-to-market-cap activity, 15% 7d breadth, 10% ATH-drawdown resilience.</p>
+        </div>
+      </aside>
+    </main>
+
+    <section class="panel detail-panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Selected narrative</p>
+          <h3 id="detailTitle">Tokens</h3>
+          <p id="detailBlurb" class="muted"></p>
+        </div>
+        <div id="detailMetrics" class="detail-metrics"></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Price</th>
+              <th>Market cap</th>
+              <th>24h</th>
+              <th>7d</th>
+              <th>30d</th>
+              <th>Vol / mcap</th>
+              <th>From ATH</th>
+              <th>7d sparkline</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="tokenRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel pools-panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Solana onchain context</p>
+          <h3>Trending Solana pools</h3>
+        </div>
+        <span class="muted">GeckoTerminal via CoinGecko onchain data</span>
+      </div>
+      <div id="poolGrid" class="pool-grid"></div>
+    </section>
+
+    <footer class="footer">
+      <p id="methodology"></p>
+      <p>Market data: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by CoinGecko</a>. Solana pool data: GeckoTerminal. This dashboard is analytics, not financial advice.</p>
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
